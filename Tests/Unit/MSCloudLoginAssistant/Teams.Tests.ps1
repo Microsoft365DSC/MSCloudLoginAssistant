@@ -263,6 +263,45 @@ Describe 'Connect-MSCloudLoginTeams' {
             }
         }
     }
+
+    Context 'When connecting with credentials' {
+        It 'Should use <ExpectedTenantId> as TenantId when TenantId is <TenantIdLabel>' -TestCases @(
+            @{
+                AuthenticationType = 'Credentials'
+                TenantId           = $null
+                TenantIdLabel      = 'not provided'
+                ExpectedTenantId   = 'contoso.onmicrosoft.com'
+            }
+            @{
+                AuthenticationType = 'CredentialsWithTenantId'
+                TenantId           = 'explicit-tenant-id'
+                TenantIdLabel      = 'provided'
+                ExpectedTenantId   = 'explicit-tenant-id'
+            }
+        ) {
+            InModuleScope 'MSCloudLoginAssistant' -Parameters $_ {
+                param ($AuthenticationType, $TenantId, $ExpectedTenantId)
+
+                Mock -CommandName Connect-MicrosoftTeams -MockWith { }
+                Mock -CommandName Add-MSCloudLoginAssistantEvent -MockWith { }
+                Mock -CommandName Test-MSCloudLoginConnectionReusable -MockWith { return $false }
+
+                $Script:MSCloudLoginConnectionProfile = New-Object MSCloudLoginConnectionProfile
+                $Script:MSCloudLoginConnectionProfile.Teams.AuthenticationType = $AuthenticationType
+                $Script:MSCloudLoginConnectionProfile.Teams.Credentials = New-Object PSCredential ('admin@contoso.onmicrosoft.com', (ConvertTo-SecureString 'password' -AsPlainText -Force))
+                $Script:MSCloudLoginConnectionProfile.Teams.TenantId = $TenantId
+                $Script:MSCloudLoginConnectionProfile.Teams.EnvironmentName = 'AzureCloud'
+                $Script:MSCloudLoginConnectionProfile.Teams.Connected = $false
+
+                Connect-MSCloudLoginTeams
+
+                Should -Invoke Connect-MicrosoftTeams -Exactly 1 -ParameterFilter {
+                    $TenantId -eq $ExpectedTenantId -and $Credential.UserName -eq 'admin@contoso.onmicrosoft.com'
+                }
+                $Script:MSCloudLoginConnectionProfile.Teams.Connected | Should -BeTrue
+            }
+        }
+    }
 }
 
 AfterAll {

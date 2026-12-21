@@ -160,7 +160,14 @@ function Connect-MSCloudLoginTeams
 
             $ConnectionParams += Get-MSCloudLoginTeamsEnvironmentParameters `
                 -EnvironmentName $Script:MSCloudLoginConnectionProfile.Teams.EnvironmentName
-            $ConnectionParams['TenantId'] = $Script:MSCloudLoginConnectionProfile.Teams.TenantId
+            if (-not [String]::IsNullOrEmpty($Script:MSCloudLoginConnectionProfile.Teams.TenantId))
+            {
+                $ConnectionParams['TenantId'] = $Script:MSCloudLoginConnectionProfile.Teams.TenantId
+            }
+            else
+            {
+                $ConnectionParams['TenantId'] = $Script:MSCloudLoginConnectionProfile.Teams.Credentials.Username.Split('@')[1]
+            }
 
             Add-MSCloudLoginAssistantEvent -Message 'Connecting to Microsoft Teams using credentials.' -Source $source
             Add-MSCloudLoginAssistantEvent -Message "Params: $($ConnectionParams | Out-String)" -Source $source

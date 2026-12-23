@@ -12,10 +12,10 @@ foreach ($module in $privateModules)
     Write-Verbose "Importing workload $($module.FullName)"
     . $module.FullName
 }
-# The Azure, Microsoft Graph and Teams sessions are shared by every runspace of the process, so another
+# The Azure, Microsoft Graph, Microsoft Places and Teams sessions are shared by every runspace of the process, so another
 # runspace may have connected them with a different application or account than this runspace's profile.
 $Script:MSCloudLoginConnectionProbes = @{
-    Azure          = {
+    Azure           = {
         param ($WorkloadProfile)
 
         $context = Get-AzContext
@@ -43,7 +43,7 @@ $Script:MSCloudLoginConnectionProbes = @{
         }
         return $context
     }
-    MicrosoftGraph = {
+    MicrosoftGraph  = {
         param ($WorkloadProfile)
 
         $context = Get-MgContext
@@ -65,7 +65,7 @@ $Script:MSCloudLoginConnectionProbes = @{
         }
         return $context
     }
-    Teams          = {
+    Teams           = {
         param ($WorkloadProfile)
 
         # The Teams module exposes no identity of its session
@@ -86,12 +86,22 @@ $Script:MSCloudLoginConnectionProbes = @{
         }
         return $policies
     }
+    MicrosoftPlaces = {
+        param ($WorkloadProfile)
+
+        # The Places session is shared by every runspace of the process and doesn't expose any identity
+        if ((Get-MSCloudLoginProcessConnectionIdentity -Workload 'MicrosoftPlaces') -ne (Get-MSCloudLoginConnectionIdentity -WorkloadProfile $WorkloadProfile))
+        {
+            return $null
+        }
+        return $WorkloadProfile
+    }
 }
 
 $Script:MSCloudLoginTeamsVerifiedTime = $null
 $Script:MSCloudLoginTeamsVerificationMinutes = 3
 $Script:MSCloudLoginTenantGuidCache = @{}
-$Script:MSCloudLoginWorkloadsWithoutSessionState = @('MicrosoftGraph', 'Teams', 'PowerPlatform')
+$Script:MSCloudLoginWorkloadsWithoutSessionState = @('MicrosoftGraph', 'MicrosoftPlaces', 'Teams', 'PowerPlatform')
 
 <#
 .SYNOPSIS
@@ -168,7 +178,7 @@ function Invoke-MSCloudLoginAssistantConnectionLock
 .PARAMETER Workload
     The Microsoft 365 workload to connect to. Valid values are: AdminAPI, Azure, AzureDevOPS,
     EngageHub, ExchangeOnline, Fabric, Licensing, O365Portal, SecurityComplianceCenter, PnP,
-    PowerPlatforms, PowerPlatformREST, MicrosoftTeams, MicrosoftGraph, SharePointOnlineREST,
+    PowerPlatforms, PowerPlatformREST, MicrosoftTeams, MicrosoftGraph, MicrosoftPlaces, SharePointOnlineREST,
     Tasks, DefenderForEndpoint.
 
 .PARAMETER Url
@@ -243,7 +253,7 @@ function Connect-M365Tenant
         [Parameter(Mandatory = $true)]
         [ValidateSet('AdminAPI', 'Azure', 'AzureDevOPS', 'EngageHub', 'ExchangeOnline', 'Fabric', 'Licensing', `
                 'O365Portal', 'SecurityComplianceCenter', 'PnP', 'PowerPlatforms', "PowerPlatformREST", `
-                'MicrosoftTeams', 'MicrosoftGraph', 'SharePointOnlineREST', 'Tasks', 'DefenderForEndpoint')]
+                'MicrosoftTeams', 'MicrosoftGraph', 'MicrosoftPlaces', 'SharePointOnlineREST', 'Tasks', 'DefenderForEndpoint')]
         [System.String]
         $Workload,
 
@@ -548,6 +558,11 @@ function Connect-M365Tenant
                     $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.Connect()
                     break
                 }
+                'MicrosoftPlaces'
+                {
+                    $Script:MSCloudLoginConnectionProfile.MicrosoftPlaces.Connect()
+                    break
+                }
                 'MicrosoftTeams'
                 {
                     $Script:MSCloudLoginConnectionProfile.Teams.Connect()
@@ -723,7 +738,7 @@ function Get-MSCloudLoginConnectionProfile
         [Parameter(Mandatory = $true)]
         [ValidateSet('AdminAPI', 'Azure', 'AzureDevOPS', 'EngageHub', 'ExchangeOnline', 'Fabric', 'Licensing', `
                 'O365Portal', 'SecurityComplianceCenter', 'PnP', 'PowerPlatform', 'PowerPlatforms', 'PowerPlatformREST', `
-                'MicrosoftTeams', 'Teams', 'MicrosoftGraph', 'SharePointOnlineREST', 'Tasks', 'DefenderForEndpoint')]
+                'MicrosoftTeams', 'Teams', 'MicrosoftGraph', 'MicrosoftPlaces', 'SharePointOnlineREST', 'Tasks', 'DefenderForEndpoint')]
         [System.String]
         $Workload
     )
@@ -758,7 +773,7 @@ function Reset-MSCloudLoginConnectionProfileContext
         [Parameter()]
         [ValidateSet('AdminAPI', 'Azure', 'AzureDevOPS', 'EngageHub', 'ExchangeOnline', 'Fabric', 'Licensing', `
                 'O365Portal', 'SecurityComplianceCenter', 'PnP', 'PowerPlatform', 'PowerPlatformREST', `
-                'MicrosoftTeams', 'MicrosoftGraph', 'SharePointOnlineREST', 'Tasks', 'DefenderForEndpoint')]
+                'MicrosoftTeams', 'MicrosoftGraph', 'MicrosoftPlaces', 'SharePointOnlineREST', 'Tasks', 'DefenderForEndpoint')]
         [System.String[]]
         $Workload
     )

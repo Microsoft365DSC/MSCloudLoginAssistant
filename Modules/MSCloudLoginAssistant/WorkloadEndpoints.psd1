@@ -90,6 +90,14 @@
         default           = @{ GraphEnvironment = 'Global'; ResourceUrl = 'https://graph.microsoft.com/'; Scope = 'https://graph.microsoft.com/.default'; AuthorizationUrl = 'https://login.microsoftonline.com'; TokenUrl = 'https://login.microsoftonline.com/{TenantId}/oauth2/v2.0/token' }
     }
 
+    MicrosoftPlaces       = @{
+        AzureCloud        = @{ PlacesEnvironment = 'MultiTenant'; ClientId = '05c7489d-bc20-4405-a3b4-cf0743f090ca'; Scope = 'https://outlook.office365.com/.default'; AuthorizationUrl = 'https://login.microsoftonline.com' }
+        AzureUSGovernment = @{ PlacesEnvironment = 'GCCH'; ClientId = '05c7489d-bc20-4405-a3b4-cf0743f090ca'; Scope = 'https://outlook.office365.us/.default'; AuthorizationUrl = 'https://login.microsoftonline.us' }
+        AzureDOD          = @{ PlacesEnvironment = 'DOD'; ClientId = '05c7489d-bc20-4405-a3b4-cf0743f090ca'; Scope = 'https://outlook-dod.office365.us/.default'; AuthorizationUrl = 'https://login.microsoftonline.us' }
+        AzureFranceCloud  = @{ PlacesEnvironment = 'Bleu'; ClientId = '05c7489d-bc20-4405-a3b4-cf0743f090ca'; Scope = 'https://outlook.sovcloud.fr/.default'; AuthorizationUrl = 'https://login.sovcloud-identity.fr' }
+        AzureGermanyCloud = @{ PlacesEnvironment = 'Delos'; ClientId = '05c7489d-bc20-4405-a3b4-cf0743f090ca'; Scope = 'https://outlook.sovcloud.de/.default'; AuthorizationUrl = 'https://login.sovcloud-identity.de' }
+    }
+
     O365Portal            = @{
         AzureDOD          = @{ HostUrl = 'https://portal.apps.mil'; Scope = 'https://portal.apps.mil/.default'; AuthorizationUrl = 'https://login.microsoftonline.us' }
         AzureUSGovernment = @{ HostUrl = 'https://portal.office365.us'; Scope = 'https://portal.office365.us/.default'; AuthorizationUrl = 'https://login.microsoftonline.us' }

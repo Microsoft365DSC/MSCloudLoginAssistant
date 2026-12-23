@@ -42,6 +42,9 @@ class MSCloudLoginConnectionProfile
     [MicrosoftGraph]
     $MicrosoftGraph
 
+    [MicrosoftPlaces]
+    $MicrosoftPlaces
+
     [PnP]
     $PnP
 
@@ -78,6 +81,7 @@ class MSCloudLoginConnectionProfile
         $this.Licensing                = New-Object Licensing
         $this.O365Portal               = New-Object O365Portal
         $this.MicrosoftGraph           = New-Object MicrosoftGraph
+        $this.MicrosoftPlaces          = New-Object MicrosoftPlaces
         $this.PnP                      = New-Object PnP
         $this.PowerPlatform            = New-Object PowerPlatform
         $this.PowerPlatformREST        = New-Object PowerPlatformREST
@@ -691,6 +695,47 @@ class O365Portal:Workload
     [void] Disconnect()
     {
         Disconnect-MSCloudLoginO365Portal
+    }
+}
+
+class MicrosoftPlaces:Workload
+{
+    [string]
+    $AuthorizationUrl
+
+    [string]
+    $Scope
+
+    [string]
+    $ClientId
+
+    [string]
+    $AccessToken
+
+    [string]
+    $PlacesEnvironment
+
+    MicrosoftPlaces()
+    {
+    }
+
+    [void] Connect()
+    {
+        ([Workload]$this).Setup()
+
+        $endpointInfo = Get-MSCloudLoginEndpointInfo -Workload 'MicrosoftPlaces' -EnvironmentName $this.EnvironmentName
+        $this.ClientId          = $endpointInfo.ClientId
+        $this.Scope             = $endpointInfo.Scope
+        $this.AuthorizationUrl  = $endpointInfo.AuthorizationUrl
+        $this.PlacesEnvironment = $endpointInfo.PlacesEnvironment
+
+        $Script:MSCloudLoginConnectionProfile.MicrosoftPlaces = $this
+        Connect-MSCloudLoginMicrosoftPlaces
+    }
+
+    [void] Disconnect()
+    {
+        Disconnect-MSCloudLoginMicrosoftPlaces
     }
 }
 

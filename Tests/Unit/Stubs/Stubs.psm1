@@ -152,6 +152,24 @@ function Disconnect-MicrosoftTeams
     param ()
 }
 
+function Connect-MicrosoftPlaces
+{
+    [CmdletBinding()]
+    param (
+        [Parameter()] [String]       $Environment,
+        [Parameter()] [String]       $AccessToken,
+        [Parameter()] [String]       $SmtpAddress,
+        [Parameter()] [String]       $TenantId,
+        [Parameter()] [PSCredential] $Credential
+    )
+}
+
+function Disconnect-MicrosoftPlaces
+{
+    [CmdletBinding()]
+    param ()
+}
+
 function Get-MgContext
 {
     [CmdletBinding()]

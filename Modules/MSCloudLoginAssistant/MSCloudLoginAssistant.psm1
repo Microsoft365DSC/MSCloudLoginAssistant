@@ -1063,6 +1063,12 @@ function Compare-InputParametersForChange
             # The TenantId was inferred from the credential UPN suffix.
             $active.Remove('TenantId')
         }
+        if ($workloadProfile.AuthenticationType -eq 'Identity')
+        {
+            # A managed identity always signs in to its own tenant and the profile contains the GUID of that tenant.
+            $desired.Remove('TenantId')
+            $active.Remove('TenantId')
+        }
     }
 
     # When the caller only supplied session parameters (no identity parameters at all), the

@@ -434,13 +434,19 @@ Describe 'Connect-M365Tenant end-to-end for Microsoft Graph' {
             }
         }
 
-        It 'Should exchange a managed identity token and adopt the tenant id reported by the context' {
-            InModuleScope 'MSCloudLoginAssistant' {
+        It 'Should exchange a managed identity token once and adopt the tenant id reported by the context <Description>' -TestCases @(
+            @{ Description = 'with a tenant id'; TenantParameters = @{ TenantId = 'contoso.onmicrosoft.com' } }
+            @{ Description = 'without a tenant id'; TenantParameters = @{} }
+        ) {
+            param ($TenantParameters)
+            InModuleScope 'MSCloudLoginAssistant' -Parameters @{ TenantParameters = $TenantParameters } {
+                param ($TenantParameters)
                 Mock -CommandName Connect-MgGraph -MockWith { }
                 Mock -CommandName Get-AuthToken -MockWith { return 'managed-identity-token' }
                 Mock -CommandName Get-MgContext -MockWith { return @{ TenantId = '33333333-3333-3333-3333-333333333333' } }
 
-                Connect-M365Tenant -Workload 'MicrosoftGraph' -Identity -TenantId 'contoso.onmicrosoft.com'
+                Connect-M365Tenant -Workload 'MicrosoftGraph' -Identity @TenantParameters
+                Connect-M365Tenant -Workload 'MicrosoftGraph' -Identity @TenantParameters
 
                 $connection = Get-MSCloudLoginConnectionProfile -Workload 'MicrosoftGraph'
                 $connection.Connected | Should -BeTrue

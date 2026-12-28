@@ -468,6 +468,11 @@ function Connect-M365Tenant
             {
                 $compareParameters.LimitToKeys = $sessionParameterKeys
             }
+            elseif ($Workload -eq 'PnP')
+            {
+                # A different url is handled when the workload connects
+                $compareParameters.LimitToKeys = $authInfluencingKeys + 'TenantId'
+            }
 
             if (Compare-InputParametersForChange @compareParameters)
             {
@@ -476,6 +481,26 @@ function Connect-M365Tenant
             }
         }
 
+        # The urls of the previous tenant must not be used for the new one
+        $workloadProfile = $Script:MSCloudLoginConnectionProfile.$workloadInternalName
+        if ($workloadInternalName -in @('PnP', 'SharePointOnlineREST') -and $hasAuthParameters -and -not $workloadProfile.Connected)
+        {
+            $previousTenant = $workloadProfile.TenantId
+            if ($workloadProfile.AuthenticationType -in @('Credentials', 'CredentialsWithApplicationId'))
+            {
+                $previousTenant = Get-MSCloudLoginTenantDomainFromCredentials -Credentials $workloadProfile.Credentials
+            }
+            $requestedTenant = $authenticationParameters.TenantId
+            if ([System.String]::IsNullOrEmpty($requestedTenant) -and $null -ne $authenticationParameters.Credentials)
+            {
+                $requestedTenant = Get-MSCloudLoginTenantDomainFromCredentials -Credentials $authenticationParameters.Credentials
+            }
+            if (-not [System.String]::IsNullOrEmpty($previousTenant) -and $previousTenant -ne $requestedTenant)
+            {
+                $workloadProfile.AdminUrl = ''
+                $workloadProfile.ConnectionUrl = ''
+            }
+        }
         # Optional parameters that describe the session rather than the identity. Omitting one that
         # was provided on an earlier call is drift as well, so the profile falls back to the unset
         # value instead of silently keeping the previous one.
@@ -588,36 +613,36 @@ function Connect-M365Tenant
                     }
                     else
                     {
+                        $contextUrl = $null
+                        $contextRead = $false
                         try
                         {
                             $contextUrl = (Get-PnPContext).Url
-                            if ([System.String]::IsNullOrEmpty($url))
-                            {
-                                $Url = $Script:MSCloudLoginConnectionProfile.PnP.AdminUrl
-                                if (-not $Url.EndsWith('/') -and $contextUrl.EndsWith('/'))
-                                {
-                                    $Url += '/'
-                                }
-                            }
-                            if ($contextUrl -ne $Url)
-                            {
-                                $ForceRefresh = $true
-                                Add-MSCloudLoginAssistantEvent -Message "Connecting to a different context URL. Old URL: $contextUrl, New URL: $Url" -Source $source
-                                $Script:MSCloudLoginConnectionProfile.PnP.Connected = $false
-                                if ($url)
-                                {
-                                    $Script:MSCloudLoginConnectionProfile.PnP.ConnectionUrl = $Url
-                                }
-                                else
-                                {
-                                    $Script:MSCloudLoginConnectionProfile.PnP.ConnectionUrl = $Script:MSCloudLoginConnectionProfile.PnP.AdminUrl
-                                }
-                                $Script:MSCloudLoginConnectionProfile.PnP.Connect($ForceRefresh)
-                            }
+                            $contextRead = $true
                         }
                         catch
                         {
                             Add-MSCloudLoginAssistantEvent -Message "Couldn't acquire PnP Context to evaluate a URL change: $($_.Exception.Message)" -Source $source -EntryType 'Warning'
+                        }
+
+                        if ([System.String]::IsNullOrEmpty($Url))
+                        {
+                            $Url = $Script:MSCloudLoginConnectionProfile.PnP.AdminUrl
+                            if ([System.String]::IsNullOrEmpty($Url))
+                            {
+                                $Url = $Script:MSCloudLoginConnectionProfile.PnP.ConnectionUrl
+                            }
+                            if (-not $Url.EndsWith('/') -and $contextUrl -like '*/')
+                            {
+                                $Url += '/'
+                            }
+                        }
+                        if (-not $Script:MSCloudLoginConnectionProfile.PnP.Connected -or ($contextRead -and $contextUrl -ne $Url))
+                        {
+                            Add-MSCloudLoginAssistantEvent -Message "Connecting to a different context URL or with a different identity. Old URL: $contextUrl, New URL: $Url" -Source $source
+                            $Script:MSCloudLoginConnectionProfile.PnP.Connected = $false
+                            $Script:MSCloudLoginConnectionProfile.PnP.ConnectionUrl = $Url
+                            $Script:MSCloudLoginConnectionProfile.PnP.Connect($true)
                         }
                     }
 

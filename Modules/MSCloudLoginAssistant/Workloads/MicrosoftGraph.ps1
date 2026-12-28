@@ -52,6 +52,7 @@ function Connect-MSCloudLoginMicrosoftGraph
         {
             if ($Script:MSCloudLoginConnectionProfile.MicrosoftGraph.AuthenticationType -eq 'ServicePrincipalWithThumbprint')
             {
+                $tokenExpiresOn = $null
                 if (($Script:CustomEnvConfig.CustomEnvironment -or $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.GraphEnvironment -eq 'Custom') -and `
                     $null -ne $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.Scope -and `
                     $null -ne $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.TokenUrl)
@@ -62,6 +63,7 @@ function Connect-MSCloudLoginMicrosoftGraph
                         -ApplicationId $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.ApplicationId `
                         -TenantId $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.TenantId `
                         -CertificateThumbprint $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CertificateThumbprint
+                    $tokenExpiresOn = Get-MSCloudLoginAccessTokenExpiry -Token $accessToken
                     $accessToken = ConvertTo-SecureString $accessToken -AsPlainText -Force
                     Connect-MgGraph -AccessToken $accessToken -NoWelcome -Environment $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.GraphEnvironment
                     Add-MSCloudLoginAssistantEvent -Message 'Successfully connected to the Microsoft Graph API using Certificate Thumbprint' -Source $source
@@ -78,7 +80,7 @@ function Connect-MSCloudLoginMicrosoftGraph
                         -ErrorAction Stop
                 }
 
-                $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CompleteConnection()
+                $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CompleteConnection($false, $tokenExpiresOn)
             }
             elseif ($Script:MSCloudLoginConnectionProfile.MicrosoftGraph.AuthenticationType -eq 'ServicePrincipalWithSecret')
             {
@@ -192,7 +194,7 @@ function Connect-MSCloudLoginMSGraphWithUser
             Connect-MgGraph -AccessToken $AccessToken `
                     -Environment $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.GraphEnvironment `
                     -NoWelcome
-            $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CompleteConnection()
+            $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CompleteConnection($false, (Get-MSCloudLoginAccessTokenExpiry -Token $request.access_token))
             $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.AccessTokens = @($request.access_token)
         }
         catch
@@ -222,7 +224,7 @@ function Connect-MSCloudLoginMSGraphWithUser
         {
             Add-MSCloudLoginAssistantEvent -Message 'Attempting to connect without specifying the Environment' -Source $source
             Connect-MgGraph -AccessToken $AccessToken -NoWelcome -ErrorAction Stop
-            $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CompleteConnection()
+            $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.CompleteConnection($false, (Get-MSCloudLoginAccessTokenExpiry -Token $request.access_token))
             $Script:MSCloudLoginConnectionProfile.MicrosoftGraph.AccessTokens = @($request.access_token)
         }
         catch

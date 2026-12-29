@@ -39,6 +39,7 @@ Describe 'Connect-MSCloudLoginExchangeOnline failure handling' {
             Mock -CommandName Disconnect-ExchangeOnline -MockWith { }
             $Script:MSCloudLoginConnectionProfile = New-Object MSCloudLoginConnectionProfile
             $Script:MSCloudLoginCurrentLoadedModule = $null
+            $Script:MSCloudLoginExchangeVerification = $null
         }
     }
 
@@ -68,9 +69,30 @@ Describe 'Connect-MSCloudLoginExchangeOnline failure handling' {
             $Script:MSCloudLoginCurrentLoadedModule = 'EXO'
 
             Connect-MSCloudLoginExchangeOnline
+            Connect-MSCloudLoginExchangeOnline
 
             Should -Invoke Connect-ExchangeOnline -Exactly 0
             Should -Invoke Restore-MSCloudLoginProxyModule -Exactly 0
+            Should -Invoke Get-ConnectionInformation -Exactly 1
+
+            $Script:MSCloudLoginExchangeVerification.Time = [System.DateTime]::UtcNow.AddMinutes(-4)
+            Connect-MSCloudLoginExchangeOnline
+
+            Should -Invoke Get-ConnectionInformation -Exactly 2
+        }
+    }
+
+    It 'Should verify the connection again after a disconnect' {
+        InModuleScope 'MSCloudLoginAssistant' {
+            Mock -CommandName Get-ConnectionInformation -MockWith { return @() }
+            $Script:MSCloudLoginExchangeVerification = @{
+                Key  = 'key'
+                Time = [System.DateTime]::UtcNow
+            }
+
+            Disconnect-MSCloudLoginExchangeConnection -Source 'Test'
+
+            $Script:MSCloudLoginExchangeVerification | Should -BeNullOrEmpty
         }
     }
 

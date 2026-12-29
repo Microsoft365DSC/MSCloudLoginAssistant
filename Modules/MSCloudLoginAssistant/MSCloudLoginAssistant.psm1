@@ -100,6 +100,8 @@ $Script:MSCloudLoginConnectionProbes = @{
 
 $Script:MSCloudLoginTeamsVerifiedTime = $null
 $Script:MSCloudLoginTeamsVerificationMinutes = 3
+$Script:MSCloudLoginExchangeVerification = $null
+$Script:MSCloudLoginExchangeVerificationMinutes = 3
 $Script:MSCloudLoginTenantGuidCache = @{}
 $Script:MSCloudLoginWorkloadsWithoutSessionState = @('MicrosoftGraph', 'MicrosoftPlaces', 'Teams', 'PowerPlatform')
 

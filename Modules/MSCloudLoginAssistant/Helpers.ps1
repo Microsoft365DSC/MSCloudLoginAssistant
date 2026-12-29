@@ -479,6 +479,8 @@ function Disconnect-MSCloudLoginExchangeConnection
         $Source
     )
 
+    $Script:MSCloudLoginExchangeVerification = $null
+
     # IsEopSession marks Security & Compliance connections.
     [array]$loadedModuleBases = @(Get-Module).ModuleBase
     [array]$connectionIds = Get-ConnectionInformation | Where-Object -FilterScript {

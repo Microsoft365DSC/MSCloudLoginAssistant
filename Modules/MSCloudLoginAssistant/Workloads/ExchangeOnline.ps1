@@ -39,15 +39,29 @@ function Connect-MSCloudLoginExchangeOnline
         try
         {
             $probe = Get-Command -Name Get-OrganizationConfig -ErrorAction Stop
-            $liveConnection = Get-ConnectionInformation | Where-Object -FilterScript {
-                $_.ModuleName -eq $probe.Module.ModuleBase -and $_.IsEopSession -ne $true -and
-                ([System.String]::IsNullOrEmpty($Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId) -or
-                    $_.AppId -eq $Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId)
-            }
+            $connectionKey = "$($probe.Module.ModuleBase)|$($Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId)"
 
-            if ($null -eq $liveConnection)
+            $oldestValidTime = [System.DateTime]::UtcNow.AddMinutes(-$Script:MSCloudLoginExchangeVerificationMinutes)
+            $isVerified = $Script:MSCloudLoginExchangeVerification.Key -eq $connectionKey -and
+                $Script:MSCloudLoginExchangeVerification.Time -ge $oldestValidTime
+
+            if (-not $isVerified)
             {
-                throw 'The loaded Exchange Online proxy module has no live connection for this profile.'
+                $liveConnection = Get-ConnectionInformation | Where-Object -FilterScript {
+                    $_.ModuleName -eq $probe.Module.ModuleBase -and $_.IsEopSession -ne $true -and
+                    ([System.String]::IsNullOrEmpty($Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId) -or
+                        $_.AppId -eq $Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId)
+                }
+
+                if ($null -eq $liveConnection)
+                {
+                    throw 'The loaded Exchange Online proxy module has no live connection for this profile.'
+                }
+
+                $Script:MSCloudLoginExchangeVerification = @{
+                    Key  = $connectionKey
+                    Time = [System.DateTime]::UtcNow
+                }
             }
 
             if (-not $loadAllCmdlets)

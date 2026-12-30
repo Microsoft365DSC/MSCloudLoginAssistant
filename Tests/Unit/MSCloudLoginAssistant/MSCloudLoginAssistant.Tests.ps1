@@ -689,6 +689,7 @@ Describe 'Connect-M365Tenant PnP URL handling' {
                 }
                 return @()
             }
+            Mock -CommandName Get-MSCloudLoginSPOUrlFromGraph -MockWith { return $null }
             Mock -CommandName Get-MSCloudLoginSPOUrlFromTenantId -MockWith {
                 return @{ ConnectionUrl = 'https://contoso.sharepoint.com'; AdminUrl = 'https://contoso-admin.sharepoint.com' }
             }

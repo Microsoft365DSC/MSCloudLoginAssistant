@@ -26,6 +26,7 @@ Describe 'Connect-MSCloudLoginPnP' {
                 return $null
             }
             Mock -CommandName Import-Module -MockWith { }
+            Mock -CommandName Get-MSCloudLoginSPOUrlFromGraph -MockWith { return $null }
             # An empty ConnectionUrl in the resolved result leaves the profile
             # without a connection URL, so the AdminUrl based path applies.
             Mock -CommandName Get-MSCloudLoginSPOUrlFromTenantId -MockWith {
@@ -160,6 +161,28 @@ Describe 'Connect-MSCloudLoginPnP' {
                 { Connect-MSCloudLoginPnP } | Should -Not -Throw
 
                 Should -Invoke Connect-PnPOnline -Exactly 1 -ParameterFilter { $AccessToken -eq $sharePointToken }
+            }
+        }
+
+        It 'Should use the SharePoint domain of a renamed tenant' {
+            InModuleScope 'MSCloudLoginAssistant' {
+                Mock -CommandName Get-MSCloudLoginSPOUrlFromGraph -MockWith {
+                    return @{
+                        AdminUrl      = 'https://fabrikam-admin.sharepoint.com'
+                        ConnectionUrl = 'https://fabrikam.sharepoint.com'
+                    }
+                }
+
+                $Script:MSCloudLoginConnectionProfile.PnP.AuthenticationType = 'ServicePrincipalWithSecret'
+                $Script:MSCloudLoginConnectionProfile.PnP.ApplicationId = 'app-id'
+                $Script:MSCloudLoginConnectionProfile.PnP.ApplicationSecret = 'secret'
+                $Script:MSCloudLoginConnectionProfile.PnP.TenantId = 'contoso.onmicrosoft.com'
+
+                { Connect-MSCloudLoginPnP } | Should -Not -Throw
+
+                $Script:MSCloudLoginConnectionProfile.PnP.AdminUrl | Should -Be 'https://fabrikam-admin.sharepoint.com'
+                Should -Invoke Get-MSCloudLoginSPOUrlFromTenantId -Exactly 0
+                Should -Invoke Connect-PnPOnline -Exactly 1 -ParameterFilter { $Url -eq 'https://fabrikam.sharepoint.com' }
             }
         }
 

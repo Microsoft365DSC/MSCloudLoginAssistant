@@ -1228,7 +1228,7 @@ function Get-SPOAdminUrl
         throw 'Unable to retrieve SPO Admin URL. Please check connectivity and if you have the Sites.Read.All permission.'
     }
 
-    $spoAdminUrl = $webUrl -replace '^https:\/\/(\w*)\.', 'https://$1-admin.'
+    $spoAdminUrl = $webUrl -replace '^https:\/\/([^.]+)\.', 'https://$1-admin.'
     Add-MSCloudLoginAssistantEvent -Message "SharePoint Online admin URL is $spoAdminUrl" -Source $source
     return $spoAdminUrl
 }

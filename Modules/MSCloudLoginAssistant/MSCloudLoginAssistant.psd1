@@ -12,7 +12,7 @@
     RootModule             = 'MSCloudLoginAssistant.psm1'
 
     # Version number of this module.
-    ModuleVersion          = '1.2.16'
+    ModuleVersion          = '1.2.17'
 
     # Supported PSEditions
     # CompatiblePSEditions = @()
@@ -112,7 +112,9 @@
             # IconUri = ''
 
             # ReleaseNotes of this module
-            ReleaseNotes = '* Changed the check of an existing Exchange Online connection to run at most every 3 minutes.'
+            ReleaseNotes = '* Fixed an issue where the PnP and SharePointOnlineREST workloads used the wrong SharePoint domain for a renamed tenant with a service principal or Managed Identity. This requires the Microsoft Graph permission Sites.Read.All.
+* Fixed an issue where the ExchangeOnline workload used the connection of the previous tenant or user after a change of the authentication parameters.
+* Fixed an issue where the SharePoint admin URL was wrong with Credentials authentication when the SharePoint domain contains a hyphen.'
 
             # Prerelease string of this module
             # Prerelease = '-pre'

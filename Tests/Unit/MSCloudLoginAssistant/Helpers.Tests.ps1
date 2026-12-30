@@ -396,6 +396,75 @@ Describe 'Get-MSCloudLoginSPOUrlFromTenantId' {
     }
 }
 
+Describe 'Get-MSCloudLoginSPOUrlFromGraph' {
+
+    BeforeEach {
+        InModuleScope 'MSCloudLoginAssistant' {
+            Mock -CommandName Add-MSCloudLoginAssistantEvent -MockWith { }
+            Mock -CommandName Get-AuthToken -MockWith {
+                if ($Identity.IsPresent)
+                {
+                    return 'graph-token'
+                }
+                return @{ access_token = 'graph-token' }
+            }
+            Mock -CommandName Invoke-RestMethod -MockWith { return @{ webUrl = 'https://fabrikam.sharepoint.com' } }
+
+            $script:workloadProfile = @{
+                EnvironmentName = 'AzureCloud'
+                ApplicationId   = 'app-id'
+                TenantId        = 'contoso.onmicrosoft.com'
+            }
+        }
+    }
+
+    It 'Should return the renamed domain with <AuthenticationType>' -TestCases @(
+        @{ AuthenticationType = 'ServicePrincipalWithThumbprint'; Settings = @{ CertificateThumbprint = 'thumbprint' }; ExpectedToken = { $CertificateThumbprint -eq 'thumbprint' } }
+        @{ AuthenticationType = 'ServicePrincipalWithPath'; Settings = @{ CertificatePath = 'C:\certs\contoso.pfx' }; ExpectedToken = { $CertificatePath -eq 'C:\certs\contoso.pfx' } }
+        @{ AuthenticationType = 'ServicePrincipalWithSecret'; Settings = @{ ApplicationSecret = 'secret' }; ExpectedToken = { $ClientSecret -eq 'secret' } }
+        @{ AuthenticationType = 'Identity'; Settings = @{}; ExpectedToken = { $Identity.IsPresent -and $Resource -eq 'https://graph.microsoft.com' } }
+    ) {
+        InModuleScope 'MSCloudLoginAssistant' -Parameters @{ AuthenticationType = $AuthenticationType; Settings = $Settings; ExpectedToken = $ExpectedToken } {
+            param ($AuthenticationType, $Settings, $ExpectedToken)
+            $result = Get-MSCloudLoginSPOUrlFromGraph -WorkloadProfile ($script:workloadProfile + $Settings + @{ AuthenticationType = $AuthenticationType })
+
+            $result.AdminUrl      | Should -Be 'https://fabrikam-admin.sharepoint.com'
+            $result.ConnectionUrl | Should -Be 'https://fabrikam.sharepoint.com'
+            Should -Invoke Get-AuthToken -Exactly 1 -ParameterFilter ([scriptblock]::Create($ExpectedToken))
+            Should -Invoke Invoke-RestMethod -Exactly 1 -ParameterFilter {
+                $Uri -like 'https://graph.microsoft.com/v1.0/sites/root*' -and $Headers.Authorization -eq 'Bearer graph-token'
+            }
+        }
+    }
+
+    It 'Should return nothing when <Scenario>' -TestCases @(
+        @{ Scenario = 'the permission is missing'; WebUrl = $null; Settings = @{ AuthenticationType = 'ServicePrincipalWithSecret'; ApplicationSecret = 'secret' }; Requests = 1 }
+        @{ Scenario = 'the tenant uses a vanity domain'; WebUrl = 'https://teams.contoso.com'; Settings = @{ AuthenticationType = 'ServicePrincipalWithSecret'; ApplicationSecret = 'secret' }; Requests = 1 }
+        @{ Scenario = 'access tokens are used'; WebUrl = 'https://fabrikam.sharepoint.com'; Settings = @{ AuthenticationType = 'AccessTokens' }; Requests = 0 }
+        @{ Scenario = 'the environment is custom'; WebUrl = 'https://fabrikam.sharepoint.com'; Settings = @{ AuthenticationType = 'ServicePrincipalWithSecret'; EnvironmentName = 'Custom' }; Requests = 0 }
+    ) {
+        InModuleScope 'MSCloudLoginAssistant' -Parameters @{ WebUrl = $WebUrl; Settings = $Settings; Requests = $Requests } {
+            param ($WebUrl, $Settings, $Requests)
+            $script:webUrl = $WebUrl
+            Mock -CommandName Invoke-RestMethod -MockWith {
+                if ($null -eq $script:webUrl)
+                {
+                    throw 'Forbidden'
+                }
+                return @{ webUrl = $script:webUrl }
+            }
+            foreach ($setting in $Settings.GetEnumerator())
+            {
+                $script:workloadProfile[$setting.Key] = $setting.Value
+            }
+
+            Get-MSCloudLoginSPOUrlFromGraph -WorkloadProfile $script:workloadProfile | Should -BeNullOrEmpty
+
+            Should -Invoke Invoke-RestMethod -Exactly $Requests
+        }
+    }
+}
+
 Describe 'Get-MSCloudLoginAccessTokenValue' {
 
     It 'Should return the plain value of a string, SecureString or PSCredential token' {

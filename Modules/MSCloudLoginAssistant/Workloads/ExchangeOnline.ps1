@@ -39,7 +39,12 @@ function Connect-MSCloudLoginExchangeOnline
         try
         {
             $probe = Get-Command -Name Get-OrganizationConfig -ErrorAction Stop
-            $connectionKey = "$($probe.Module.ModuleBase)|$($Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId)"
+            $connectionKey = @(
+                $probe.Module.ModuleBase
+                $Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId
+                $Script:MSCloudLoginConnectionProfile.ExchangeOnline.TenantId
+                $Script:MSCloudLoginConnectionProfile.ExchangeOnline.Credentials.UserName
+            ) -join '|'
 
             $oldestValidTime = [System.DateTime]::UtcNow.AddMinutes(-$Script:MSCloudLoginExchangeVerificationMinutes)
             $isVerified = $Script:MSCloudLoginExchangeVerification.Key -eq $connectionKey -and
@@ -49,8 +54,7 @@ function Connect-MSCloudLoginExchangeOnline
             {
                 $liveConnection = Get-ConnectionInformation | Where-Object -FilterScript {
                     $_.ModuleName -eq $probe.Module.ModuleBase -and $_.IsEopSession -ne $true -and
-                    ([System.String]::IsNullOrEmpty($Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId) -or
-                        $_.AppId -eq $Script:MSCloudLoginConnectionProfile.ExchangeOnline.ApplicationId)
+                    (Test-MSCloudLoginExchangeConnectionIdentity -Connection $_ -WorkloadProfile $Script:MSCloudLoginConnectionProfile.ExchangeOnline)
                 }
 
                 if ($null -eq $liveConnection)
@@ -141,7 +145,9 @@ function Connect-MSCloudLoginExchangeOnline
 
         if (-not [System.String]::IsNullOrEmpty($Script:MSCloudLoginConnectionProfile.ExchangeOnline.Credentials.UserName))
         {
-            $filteredSessions = $currentSessions | Where-Object { $_.UserPrincipalName -eq $Script:MSCloudLoginConnectionProfile.ExchangeOnline.Credentials.UserName }
+            $filteredSessions = $currentSessions | Where-Object -FilterScript {
+                Test-MSCloudLoginExchangeConnectionIdentity -Connection $_ -WorkloadProfile $Script:MSCloudLoginConnectionProfile.ExchangeOnline
+            }
 
             if ($filteredSessions.Count -gt 0)
             {
@@ -322,6 +328,62 @@ function Connect-MSCloudLoginExchangeOnline
     {
         $Script:MSCloudLoginConnectionProfile.ExchangeOnline.LoadedAllCmdlets = $true
     }
+}
+
+<#
+.SYNOPSIS
+    Tests if an Exchange Online connection belongs to the application, user and tenant of a workload profile.
+
+.PARAMETER Connection
+    A connection returned by Get-ConnectionInformation.
+
+.PARAMETER WorkloadProfile
+    The Exchange Online workload profile.
+
+.OUTPUTS
+    System.Boolean. $true if the connection belongs to the identity of the profile, $false otherwise.
+#>
+function Test-MSCloudLoginExchangeConnectionIdentity
+{
+    [CmdletBinding()]
+    [OutputType([System.Boolean])]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [System.Object]
+        $Connection,
+
+        [Parameter(Mandatory = $true)]
+        [System.Object]
+        $WorkloadProfile
+    )
+
+    if (-not [System.String]::IsNullOrEmpty($WorkloadProfile.ApplicationId) -and
+        $Connection.AppId -ne $WorkloadProfile.ApplicationId)
+    {
+        return $false
+    }
+
+    $credentialTypes = @('Credentials', 'CredentialsWithApplicationId', 'CredentialsWithTenantId')
+    if ($WorkloadProfile.AuthenticationType -in $credentialTypes)
+    {
+        $delegatedOrganization = ''
+        if ($WorkloadProfile.AuthenticationType -eq 'CredentialsWithTenantId')
+        {
+            $delegatedOrganization = $WorkloadProfile.TenantId
+        }
+
+        $isSameUser = $Connection.UserPrincipalName -eq $WorkloadProfile.Credentials.UserName
+        $isSameOrganization = [System.String]$Connection.DelegatedOrganization -eq $delegatedOrganization
+        return $isSameUser -and $isSameOrganization
+    }
+
+    if ([System.String]::IsNullOrEmpty($WorkloadProfile.TenantId))
+    {
+        return $true
+    }
+
+    return $WorkloadProfile.TenantId -in @($Connection.Organization, $Connection.TenantID)
 }
 
 <#

@@ -995,8 +995,12 @@ class SharePointOnlineREST:Workload
         elseif (-not $Script:MSCloudLoginConnectionProfile.SharePointOnlineREST.AdminUrl -and `
                 -not [System.String]::IsNullOrEmpty($Script:MSCloudLoginConnectionProfile.SharePointOnlineREST.TenantId))
         {
-            $spoUrls = Get-MSCloudLoginSPOUrlFromTenantId -TenantId $Script:MSCloudLoginConnectionProfile.SharePointOnlineREST.TenantId `
-                -EnvironmentName $this.EnvironmentName
+            $spoUrls = Get-MSCloudLoginSPOUrlFromGraph -WorkloadProfile $Script:MSCloudLoginConnectionProfile.SharePointOnlineREST
+            if ($null -eq $spoUrls)
+            {
+                $spoUrls = Get-MSCloudLoginSPOUrlFromTenantId -TenantId $Script:MSCloudLoginConnectionProfile.SharePointOnlineREST.TenantId `
+                    -EnvironmentName $this.EnvironmentName
+            }
             if (-not $Script:MSCloudLoginConnectionProfile.SharePointOnlineREST.AdminUrl)
             {
                 $Script:MSCloudLoginConnectionProfile.SharePointOnlineREST.AdminUrl = $spoUrls.AdminUrl

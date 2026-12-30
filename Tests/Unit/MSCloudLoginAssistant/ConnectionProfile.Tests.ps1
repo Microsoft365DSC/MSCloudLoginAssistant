@@ -173,22 +173,24 @@ Describe 'SharePointOnlineREST connection logic' {
     }
 
     It 'Should adopt the discovered admin URL and derive the scope from the host URL in the <ExpectedEnvironmentName> environment' -TestCases @(
-        @{ CustomEnvironment = $false; ExpectedEnvironmentName = 'AzureCloud'; ExpectedHostUrl = 'https://contoso-admin.sharepoint.com' }
-        @{ CustomEnvironment = $true; ExpectedEnvironmentName = 'Custom'; ExpectedHostUrl = 'https://customdomain.sharepoint.com' }
+        @{ CustomEnvironment = $false; GraphUrls = $null; ExpectedEnvironmentName = 'AzureCloud'; ExpectedAdminUrl = 'https://contoso-admin.sharepoint.com'; ExpectedHostUrl = 'https://contoso-admin.sharepoint.com' }
+        @{ CustomEnvironment = $false; GraphUrls = @{ AdminUrl = 'https://fabrikam-admin.sharepoint.com'; ConnectionUrl = 'https://fabrikam.sharepoint.com' }; ExpectedEnvironmentName = 'AzureCloud'; ExpectedAdminUrl = 'https://fabrikam-admin.sharepoint.com'; ExpectedHostUrl = 'https://fabrikam-admin.sharepoint.com' }
+        @{ CustomEnvironment = $true; GraphUrls = $null; ExpectedEnvironmentName = 'Custom'; ExpectedAdminUrl = 'https://contoso-admin.sharepoint.com'; ExpectedHostUrl = 'https://customdomain.sharepoint.com' }
     ) {
-        param ($CustomEnvironment, $ExpectedEnvironmentName, $ExpectedHostUrl)
-        InModuleScope 'MSCloudLoginAssistant' -Parameters @{ CustomEnvironment = $CustomEnvironment; ExpectedEnvironmentName = $ExpectedEnvironmentName; ExpectedHostUrl = $ExpectedHostUrl } {
-            param ($CustomEnvironment, $ExpectedEnvironmentName, $ExpectedHostUrl)
+        param ($CustomEnvironment, $GraphUrls, $ExpectedEnvironmentName, $ExpectedAdminUrl, $ExpectedHostUrl)
+        InModuleScope 'MSCloudLoginAssistant' -Parameters @{ CustomEnvironment = $CustomEnvironment; GraphUrls = $GraphUrls; ExpectedEnvironmentName = $ExpectedEnvironmentName; ExpectedAdminUrl = $ExpectedAdminUrl; ExpectedHostUrl = $ExpectedHostUrl } {
+            param ($CustomEnvironment, $GraphUrls, $ExpectedEnvironmentName, $ExpectedAdminUrl, $ExpectedHostUrl)
 
             $Script:CustomEnvConfig.CustomEnvironment = $CustomEnvironment
             Mock -CommandName Connect-MSCloudLoginSharePointOnlineREST -MockWith { }
+            Mock -CommandName Get-MSCloudLoginSPOUrlFromGraph -MockWith { return $GraphUrls }
 
             $workload = [SharePointOnlineREST]::new()
             $workload.RequestedAuthenticationType = 'ServicePrincipalWithSecret'
             $workload.Connect()
 
             $workload.EnvironmentName | Should -Be $ExpectedEnvironmentName
-            $workload.AdminUrl | Should -Be 'https://contoso-admin.sharepoint.com'
+            $workload.AdminUrl | Should -Be $ExpectedAdminUrl
             $workload.HostUrl | Should -Be $ExpectedHostUrl
             $workload.AuthorizationUrl | Should -Be 'https://login.microsoftonline.com'
             # The custom configuration defines no dedicated scope key, so the class

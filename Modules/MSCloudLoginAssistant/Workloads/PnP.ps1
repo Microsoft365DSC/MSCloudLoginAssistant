@@ -78,8 +78,12 @@ function Connect-MSCloudLoginPnP
             }
             else
             {
-                $spoUrls = Get-MSCloudLoginSPOUrlFromTenantId -TenantId $Script:MSCloudLoginConnectionProfile.PnP.TenantId `
-                    -EnvironmentName $Script:MSCloudLoginConnectionProfile.PnP.EnvironmentName
+                $spoUrls = Get-MSCloudLoginSPOUrlFromGraph -WorkloadProfile $Script:MSCloudLoginConnectionProfile.PnP
+                if ($null -eq $spoUrls)
+                {
+                    $spoUrls = Get-MSCloudLoginSPOUrlFromTenantId -TenantId $Script:MSCloudLoginConnectionProfile.PnP.TenantId `
+                        -EnvironmentName $Script:MSCloudLoginConnectionProfile.PnP.EnvironmentName
+                }
                 if (-not $Script:MSCloudLoginConnectionProfile.PnP.AdminUrl)
                 {
                     $Script:MSCloudLoginConnectionProfile.PnP.AdminUrl = $spoUrls.AdminUrl

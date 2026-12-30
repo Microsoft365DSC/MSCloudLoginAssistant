@@ -779,6 +779,109 @@ function Get-MSCloudLoginEndpointInfo
 
 <#
 .SYNOPSIS
+    Reads the SharePoint Online admin and connection URLs from Microsoft Graph.
+
+.DESCRIPTION
+    The SharePoint domain of a renamed tenant differs from its onmicrosoft domain. The request
+    uses its own token and leaves the Microsoft Graph session unchanged. It requires the
+    Sites.Read.All permission.
+
+.PARAMETER WorkloadProfile
+    The PnP or SharePointOnlineREST connection profile that holds the authentication information.
+
+.OUTPUTS
+    System.Collections.Hashtable with the keys AdminUrl and ConnectionUrl, or $null if the
+    SharePoint domain cannot be read.
+#>
+function Get-MSCloudLoginSPOUrlFromGraph
+{
+    [CmdletBinding()]
+    [OutputType([System.Collections.Hashtable])]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [System.Object]
+        $WorkloadProfile
+    )
+
+    $source = 'Get-MSCloudLoginSPOUrlFromGraph'
+
+    if ($WorkloadProfile.EnvironmentName -eq 'Custom')
+    {
+        return $null
+    }
+
+    try
+    {
+        $endpointInfo = Get-MSCloudLoginEndpointInfo -Workload 'MicrosoftGraph' -EnvironmentName $WorkloadProfile.EnvironmentName
+        $graphUrl = $endpointInfo.ResourceUrl.TrimEnd('/')
+        $tokenParameters = @{
+            AuthorizationUrl = $endpointInfo.AuthorizationUrl
+            Scope            = $endpointInfo.Scope
+            TenantId         = $WorkloadProfile.TenantId
+            ClientId         = $WorkloadProfile.ApplicationId
+        }
+
+        switch ($WorkloadProfile.AuthenticationType)
+        {
+            'ServicePrincipalWithThumbprint'
+            {
+                $tokenParameters.CertificateThumbprint = $WorkloadProfile.CertificateThumbprint
+            }
+            'ServicePrincipalWithPath'
+            {
+                $tokenParameters.CertificatePath = $WorkloadProfile.CertificatePath
+                $tokenParameters.CertificatePassword = $WorkloadProfile.CertificatePassword
+            }
+            'ServicePrincipalWithSecret'
+            {
+                $tokenParameters.ClientSecret = $WorkloadProfile.ApplicationSecret
+            }
+            'Identity'
+            {
+                $tokenParameters = @{
+                    Resource = $graphUrl
+                    Identity = $true
+                }
+            }
+            default
+            {
+                return $null
+            }
+        }
+
+        $accessToken = Get-AuthToken @tokenParameters
+        if ($WorkloadProfile.AuthenticationType -ne 'Identity')
+        {
+            $accessToken = $accessToken.access_token
+        }
+
+        $rootSite = Invoke-RestMethod -Method 'GET' `
+            -Uri "$graphUrl/v1.0/sites/root?`$select=webUrl" `
+            -Headers @{ Authorization = "Bearer $accessToken" } `
+            -TimeoutSec 30
+
+        # A vanity domain does not contain the name of the admin site
+        if ($rootSite.webUrl -notmatch '^https://(?<Name>[^./]+)\.(?<Domain>(sharepoint|sharepoint-mil|spo|sovcloud-sharepoint)\.[^/]+)')
+        {
+            Add-MSCloudLoginAssistantEvent -Message "Cannot determine the SharePoint admin URL from {$($rootSite.webUrl)}" -Source $source -EntryType 'Warning'
+            return $null
+        }
+
+        return @{
+            AdminUrl      = "https://$($Matches.Name)-admin.$($Matches.Domain)"
+            ConnectionUrl = "https://$($Matches.Name).$($Matches.Domain)"
+        }
+    }
+    catch
+    {
+        Add-MSCloudLoginAssistantEvent -Message "Could not read the SharePoint domain from Microsoft Graph, the TenantId is used instead. A renamed domain requires the Sites.Read.All permission. Error: $($_.Exception.Message)" -Source $source -EntryType 'Warning'
+        return $null
+    }
+}
+
+<#
+.SYNOPSIS
     Derives the SharePoint Online admin and connection URLs from an onmicrosoft tenant name.
 
 .DESCRIPTION

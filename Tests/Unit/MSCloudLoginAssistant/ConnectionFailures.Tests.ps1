@@ -96,13 +96,19 @@ Describe 'Connect-MSCloudLoginExchangeOnline failure handling' {
         }
     }
 
-    It 'Should reconnect when the loaded proxy module belongs to another application' {
-        InModuleScope 'MSCloudLoginAssistant' {
+    It 'Should reconnect when the loaded proxy module belongs to another <Description>' -TestCases @(
+        @{ Description = 'application'; ConnectedAppId = 'other-app-id'; ConnectedOrganization = 'contoso.onmicrosoft.com' }
+        @{ Description = 'tenant'; ConnectedAppId = 'app-id'; ConnectedOrganization = 'fabrikam.onmicrosoft.com' }
+    ) {
+        InModuleScope 'MSCloudLoginAssistant' -Parameters @{ ConnectedAppId = $ConnectedAppId; ConnectedOrganization = $ConnectedOrganization } {
+            param ($ConnectedAppId, $ConnectedOrganization)
+            $script:connectedAppId = $ConnectedAppId
+            $script:connectedOrganization = $ConnectedOrganization
             Mock -CommandName Get-ConnectionInformation -MockWith {
                 return @([PSCustomObject]@{
                         Name         = 'ExchangeOnline_1'
-                        AppId        = 'other-app-id'
-                        Organization = 'contoso.onmicrosoft.com'
+                        AppId        = $script:connectedAppId
+                        Organization = $script:connectedOrganization
                         ModuleName   = (Get-Command -Name Get-OrganizationConfig).Module.ModuleBase
                         IsEopSession = $false
                     })
@@ -116,10 +122,39 @@ Describe 'Connect-MSCloudLoginExchangeOnline failure handling' {
             $workloadProfile.CertificateThumbprint = 'thumbprint'
             $workloadProfile.LoadedAllCmdlets = $true
             $Script:MSCloudLoginCurrentLoadedModule = 'EXO'
+            $Script:MSCloudLoginExchangeVerification = @{
+                Key  = @((Get-Command -Name Get-OrganizationConfig).Module.ModuleBase, $ConnectedAppId, $ConnectedOrganization, '') -join '|'
+                Time = [System.DateTime]::UtcNow
+            }
 
             Connect-MSCloudLoginExchangeOnline
 
-            Should -Invoke Connect-ExchangeOnline -Exactly 1 -ParameterFilter { $AppId -eq 'app-id' }
+            Should -Invoke Connect-ExchangeOnline -Exactly 1 -ParameterFilter {
+                $AppId -eq 'app-id' -and $Organization -eq 'contoso.onmicrosoft.com'
+            }
+        }
+    }
+
+    It 'Should return <Expected> for a connection with <Scenario>' -TestCases @(
+        @{ Scenario = 'the same tenant name'; AuthenticationType = 'ServicePrincipalWithThumbprint'; TenantId = 'contoso.onmicrosoft.com'; Connection = @{ Organization = 'contoso.onmicrosoft.com' }; Expected = $true }
+        @{ Scenario = 'the same tenant GUID'; AuthenticationType = 'Identity'; TenantId = '22222222-2222-2222-2222-222222222222'; Connection = @{ Organization = 'contoso.onmicrosoft.com'; TenantID = '22222222-2222-2222-2222-222222222222' }; Expected = $true }
+        @{ Scenario = 'another tenant'; AuthenticationType = 'AccessTokens'; TenantId = 'contoso.onmicrosoft.com'; Connection = @{ Organization = 'fabrikam.onmicrosoft.com' }; Expected = $false }
+        @{ Scenario = 'the same user'; AuthenticationType = 'Credentials'; TenantId = $null; Connection = @{ UserPrincipalName = 'admin@contoso.onmicrosoft.com' }; Expected = $true }
+        @{ Scenario = 'a user of another tenant'; AuthenticationType = 'Credentials'; TenantId = $null; Connection = @{ UserPrincipalName = 'admin@fabrikam.onmicrosoft.com' }; Expected = $false }
+        @{ Scenario = 'the same delegated tenant'; AuthenticationType = 'CredentialsWithTenantId'; TenantId = 'fabrikam.onmicrosoft.com'; Connection = @{ UserPrincipalName = 'admin@contoso.onmicrosoft.com'; DelegatedOrganization = 'fabrikam.onmicrosoft.com' }; Expected = $true }
+        @{ Scenario = 'another delegated tenant'; AuthenticationType = 'CredentialsWithTenantId'; TenantId = 'fabrikam.onmicrosoft.com'; Connection = @{ UserPrincipalName = 'admin@contoso.onmicrosoft.com'; DelegatedOrganization = 'tailspin.onmicrosoft.com' }; Expected = $false }
+    ) {
+        InModuleScope 'MSCloudLoginAssistant' -Parameters @{ AuthenticationType = $AuthenticationType; TenantId = $TenantId; Connection = $Connection; Expected = $Expected } {
+            param ($AuthenticationType, $TenantId, $Connection, $Expected)
+            $workloadProfile = $Script:MSCloudLoginConnectionProfile.ExchangeOnline
+            $workloadProfile.AuthenticationType = $AuthenticationType
+            $workloadProfile.TenantId = $TenantId
+            if ($AuthenticationType -like 'Credentials*')
+            {
+                $workloadProfile.Credentials = New-Object PSCredential ('admin@contoso.onmicrosoft.com', (ConvertTo-SecureString 'p@ssw0rd' -AsPlainText -Force))
+            }
+
+            Test-MSCloudLoginExchangeConnectionIdentity -Connection ([PSCustomObject]$Connection) -WorkloadProfile $workloadProfile | Should -Be $Expected
         }
     }
 

@@ -169,15 +169,20 @@ Describe 'Get-SPOAdminUrl' {
     }
 
     Context 'When the Graph request succeeds immediately' {
-        It 'Should derive the admin URL from the site root' {
-            InModuleScope 'MSCloudLoginAssistant' {
+        It 'Should derive the admin URL from the site root of <Name>' -TestCases @(
+            @{ Name = 'contoso' }
+            @{ Name = 'contoso-group' }
+        ) {
+            InModuleScope 'MSCloudLoginAssistant' -Parameters @{ Name = $Name } {
+                param ($Name)
                 $script:claimCount = 0
+                $script:siteName = $Name
                 Mock -CommandName Invoke-MgGraphRequest -MockWith {
                     $script:claimCount++
-                    return @{ webUrl = 'https://contoso.sharepoint.com' }
+                    return @{ webUrl = "https://$($script:siteName).sharepoint.com" }
                 }
                 $result = Get-SPOAdminUrl
-                $result | Should -Be 'https://contoso-admin.sharepoint.com'
+                $result | Should -Be "https://$Name-admin.sharepoint.com"
                 $script:claimCount | Should -Be 1
                 Should -Invoke Connect-M365Tenant -Exactly 0
             }
